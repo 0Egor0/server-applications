@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Определение времени суток</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 20px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+
+        .upload-area {
+            border: 2px dashed #4CAF50;
+            border-radius: 10px;
+            padding: 40px 20px;
+            margin-bottom: 20px;
+            cursor: pointer;
+            background-color: #f9f9f9;
+        }
+
+        .upload-area:hover {
+            background-color: #f0f8f0;
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            color: #4CAF50;
+            margin-bottom: 10px;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .process-btn {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .process-btn:hover {
+            background-color: #45a049;
+        }
+
+        .process-btn:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+
+        #fileInfo {
+            margin: 15px 0;
+            padding: 10px;
+            background-color: #f5f5f5;
+            border-radius: 5px;
+            display: none;
+        }
+
+        #results {
+            margin-top: 30px;
+            display: none;
+        }
+
+        .result-item {
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 8px;
+            background-color: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            text-align: left;
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .filename {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .time-badge {
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 14px;
+            font-weight: bold;
+            color: white;
+        }
+
+        .morning { background-color: #ff9800; }
+        .day { background-color: #2196F3; }
+        .evening { background-color: #9C27B0; }
+        .night { background-color: #333333; }
+
+        #error {
+            color: #f44336;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #4CAF50;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <h1>Определение времени суток</h1>
+
+    <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon">📁</div>
+        <div>Нажмите для выбора файлов</div>
+        <div style="font-size: 14px; color: #666; margin-top: 10px;">
+            (можно выбрать несколько файлов)
+        </div>
+    </div>
+
+    <input type="file" id="fileInput" multiple accept="image/*">
+
+    <div id="fileInfo"></div>
+
+    <button class="process-btn" onclick="uploadBatch()" id="processBtn" disabled>Обработать</button>
+
+    <div id="error"></div>
+
+    <div class="spinner" id="spinner"></div>
+
+    <div id="results">
+        <h2>Результаты:</h2>
+        <div id="resultList"></div>
+    </div>
+
+    <script>
+        let selectedFiles = [];
+
+        // Обработчик выбора файлов
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            selectedFiles = Array.from(e.target.files);
+            updateFileInfo();
+        });
+
+        function updateFileInfo() {
+            const fileInfo = document.getElementById('fileInfo');
+            const processBtn = document.getElementById('processBtn');
+
+            if (selectedFiles.length === 0) {
+                fileInfo.style.display = 'none';
+                processBtn.disabled = true;
+                processBtn.textContent = 'Обработать';
+                return;
+            }
+
+            fileInfo.style.display = 'block';
+            processBtn.disabled = false;
+
+            if (selectedFiles.length === 1) {
+                fileInfo.textContent = `Выбран файл: ${selectedFiles[0].name}`;
+                processBtn.textContent = 'Обработать';
+            } else {
+                fileInfo.textContent = `Выбрано файлов: ${selectedFiles.length}`;
+                processBtn.textContent = `Обработать (${selectedFiles.length})`;
+            }
+        }
+
+        async function uploadBatch() {
+            const errorElement = document.getElementById('error');
+            const resultsDiv = document.getElementById('results');
+            const resultListDiv = document.getElementById('resultList');
+            const spinner = document.getElementById('spinner');
+            const processBtn = document.getElementById('processBtn');
+
+            if (selectedFiles.length === 0) {
+                showError('Пожалуйста, выберите файлы');
+                return;
+            }
+
+            // Скрываем предыдущие результаты и ошибки
+            resultsDiv.style.display = 'none';
+            errorElement.style.display = 'none';
+
+            // Показываем спиннер и блокируем кнопку
+            spinner.style.display = 'block';
+            processBtn.disabled = true;
+            processBtn.textContent = 'Обработка...';
+
+            const formData = new FormData();
+
+            // Добавляем все файлы в FormData
+            selectedFiles.forEach(file => {
+                formData.append('files', file);
+            });
+
+            try {
+                const response = await fetch('http://localhost:8000/predict-batch', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error('Ошибка сервера');
+                }
+
+                const data = await response.json();
+
+                // Имитация задержки для лучшего UX
+                setTimeout(() => {
+                    displayResults(data.results);
+                    spinner.style.display = 'none';
+                    processBtn.disabled = false;
+                    processBtn.textContent = 'Обработать снова';
+                }, 500);
+
+            } catch (error) {
+                console.error('Error:', error);
+                showError('Ошибка подключения к серверу');
+                spinner.style.display = 'none';
+                processBtn.disabled = false;
+                processBtn.textContent = 'Обработать';
+            }
+        }
+
+        function displayResults(results) {
+            const resultsDiv = document.getElementById('results');
+            const resultListDiv = document.getElementById('resultList');
+
+            // Очищаем предыдущие результаты
+            resultListDiv.innerHTML = '';
+
+            // Отображаем каждый результат
+            results.forEach((result, index) => {
+                if (result.error) return; // Пропускаем файлы с ошибками
+
+                const div = document.createElement('div');
+                div.className = 'result-item';
+
+                div.innerHTML = `
+                    <div class="result-header">
+                        <div class="filename">${result.filename}</div>
+                        <span class="time-badge ${result.time_of_day}">
+                            ${getRussianTime(result.time_of_day)}
+                        </span>
+                    </div>
+                `;
+
+                resultListDiv.appendChild(div);
+            });
+
+            // Показываем блок результатов
+            resultsDiv.style.display = 'block';
+        }
+
+        function getRussianTime(englishTime) {
+            const translations = {
+                'morning': 'Утро',
+                'day': 'День',
+                'evening': 'Вечер',
+                'night': 'Ночь'
+            };
+            return translations[englishTime] || englishTime;
+        }
+
+        function showError(message) {
+            const errorElement = document.getElementById('error');
+            errorElement.textContent = message;
+            errorElement.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
